@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ElevateIQ</title>
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;600;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="doors" class="open" aria-hidden="true"><i></i><i></i></div>
+
+<main id="login" class="screen">
+  <h1>ElevateIQ</h1>
+  <p class="muted">Call your lift from the couch.</p>
+  <div class="tabs">
+    <button data-mode="login" class="on">Sign in</button>
+    <button data-mode="register">New resident</button>
+  </div>
+  <div>
+    <div id="extra" hidden>
+      <input id="name" placeholder="Your name">
+      <input id="floor" type="number" min="1" max="20" placeholder="Your floor (1–20)">
+    </div>
+    <input id="username" placeholder="Apartment number (owner: owner)" autocomplete="username">
+    <input id="password" type="password" placeholder="Password (8+ characters)" autocomplete="current-password">
+  </div>
+  <button id="enter" class="primary">Continue</button>
+  <p id="msg" class="muted" role="status"></p>
+</main>
+
+<main id="resident" class="screen" hidden>
+  <header><strong>ElevateIQ</strong><button class="out">Log out</button></header>
+  <p class="muted" id="who"></p>
+  <section class="card lifts" id="lifts"></section>
+  <section class="card">
+    <div class="row"><span>Riders</span>
+      <div class="row"><button id="less" aria-label="Fewer riders">−</button><b id="pax">1</b><button id="more" aria-label="More riders">+</button></div>
+    </div>
+    <div class="calls">
+      <button class="primary" id="up">▲ Going up</button>
+      <button class="primary" id="down">▼ Going down</button>
+    </div>
+    <p class="muted" id="left"></p>
+  </section>
+  <section class="card"><h2>Your requests</h2><div id="mine"></div></section>
+</main>
+
+<main id="owner" class="screen" hidden>
+  <header><strong>Building control</strong><button class="out">Log out</button></header>
+  <section class="card"><h2>Waiting for approval</h2><div id="approvals"></div></section>
+  <section class="card"><h2>Lift health</h2><div id="health"></div></section>
+  <section class="card"><h2>Daily requests per resident</h2>
+    <div class="tabs"><button data-limit="3">3</button><button data-limit="4">4</button></div>
+  </section>
+</main>
+
+<script src="app.js"></script>
+</body>
+</html>

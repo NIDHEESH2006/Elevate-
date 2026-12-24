@@ -1,0 +1,107 @@
+// Screens and buttons. All data and rules live on the server.
+const $ = s => document.querySelector(s);
+const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+const put = (sel, html) => { const el = $(sel); if (el.innerHTML !== html) el.innerHTML = html; };
+let mode = 'login', role = null, pax = 1;
+
+async function api(route, body) {
+  const res = await fetch('/api/' + route, body && {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
+  });
+  const out = await res.json();
+  if (!res.ok) throw Object.assign(new Error(out.error), { status: res.status });
+  return out;
+}
+
+function show(id) {
+  ['login', 'resident', 'owner'].forEach(s => $('#' + s).hidden = s !== id);
+}
+
+function doors() {
+  $('#doors').classList.remove('open');
+  setTimeout(() => $('#doors').classList.add('open'), 900);
+}
+
+async function refresh() {
+  try {
+    const state = await api('state');
+    if (role !== state.role) { if (!role) doors(); role = state.role; show(role); }
+    render(state);
+  } catch (e) {
+    if (e.status === 401) { role = null; show('login'); }
+  }
+}
+
+function render(s) {
+  if (s.role === 'owner') {
+    put('#approvals', s.pending.map(r =>
+      `<div class="item"><span>${esc(r.name)}, ${esc(r.unit)}, floor ${r.floor}</span>
+       <span><button data-approve="${esc(r.id)}">Approve</button> <button data-deny="${esc(r.id)}">Deny</button></span></div>`
+    ).join('') || '<p class="muted">No one is waiting.</p>');
+    put('#health', s.cars.map(c =>
+      `<div class="item"><span>${c.name}, floor ${c.floor}<br><small class="muted">${c.trips} stops</small></span>
+       <span class="${c.brake >= 70 ? 'warn' : ''}">Brake wear ${c.brake.toFixed(0)}%${c.brake >= 70 ? ', book service' : ''}</span></div>`
+    ).join(''));
+    document.querySelectorAll('[data-limit]').forEach(b => b.classList.toggle('on', +b.dataset.limit === s.limit));
+    return;
+  }
+  const busy = s.requests.some(r => r.status === 'waiting' || r.status === 'coming');
+  $('#who').textContent = `Apartment ${s.unit}, floor ${s.floor}`;
+  put('#lifts', s.cars.map(c =>
+    `<div>${c.name}<b>${c.floor}</b><small class="muted">${c.free} of 8 seats free</small></div>`).join(''));
+  $('#pax').textContent = pax;
+  $('#up').disabled = !s.left || busy || s.floor === 20;
+  $('#down').disabled = !s.left || busy || s.floor === 1;
+  $('#left').textContent = s.left ? `${s.left} requests left today` : 'No requests left today. Use the hall buttons.';
+  const label = r => ({
+    waiting: 'Waiting for free seats', coming: `${r.car} is on the way`,
+    arrived: 'Lift arrived', cancelled: 'Cancelled, request refunded',
+  })[r.status];
+  put('#mine', s.requests.map(r =>
+    `<div class="item"><span>${r.dir}, ${r.pax} rider${r.pax > 1 ? 's' : ''}<br><small class="muted">${label(r)}</small></span>
+     ${r.status === 'waiting' || r.status === 'coming' ? '<button data-cancel>Cancel</button>' : ''}</div>`
+  ).join('') || '<p class="muted">Nothing yet. Choose a direction above.</p>');
+}
+
+async function submit() {
+  const password = $('#password').value, username = $('#username').value;
+  if (mode === 'login') {
+    await api('login', { username, password });
+    $('#password').value = '';
+    $('#msg').textContent = '';
+  } else {
+    const out = await api('register', { name: $('#name').value, floor: $('#floor').value, unit: username, password });
+    $('#msg').textContent = out.message;
+  }
+}
+
+document.addEventListener('click', async e => {
+  const b = e.target.closest('button');
+  if (!b) return;
+  const d = b.dataset;
+  try {
+    if (d.mode) {
+      mode = d.mode;
+      document.querySelectorAll('[data-mode]').forEach(x => x.classList.toggle('on', x === b));
+      $('#extra').hidden = mode !== 'register';
+      $('#msg').textContent = '';
+      return;
+    }
+    if (b.id === 'enter') await submit();
+    if (b.classList.contains('out')) { await api('logout', {}); doors(); pax = 1; }
+    if (b.id === 'less') pax = Math.max(1, pax - 1);
+    if (b.id === 'more') pax = Math.min(8, pax + 1);
+    if (b.id === 'up') await api('call', { dir: 'Up', pax });
+    if (b.id === 'down') await api('call', { dir: 'Down', pax });
+    if ('cancel' in d) await api('cancel', {});
+    if (d.approve) await api('approve', { id: d.approve });
+    if (d.deny) await api('deny', { id: d.deny });
+    if (d.limit) await api('limit', { limit: +d.limit });
+  } catch (err) {
+    if (role) alert(err.message); else $('#msg').textContent = err.message;
+  }
+  refresh();
+});
+
+setInterval(refresh, 1000);
+refresh();
