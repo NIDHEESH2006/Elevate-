@@ -49,11 +49,21 @@
 <main id="owner" class="screen" hidden>
   <header><strong>Building control</strong><button class="out">Log out</button></header>
   <section class="card"><h2>Waiting for approval</h2><div id="approvals"></div></section>
+  <section class="card"><h2>Residents</h2><div id="residents"></div></section>
+  <section class="card"><h2>Recent activity</h2><div id="log"></div></section>
   <section class="card"><h2>Lift health</h2><div id="health"></div></section>
   <section class="card"><h2>Daily requests per resident</h2>
     <div class="tabs"><button data-limit="3">3</button><button data-limit="4">4</button></div>
   </section>
 </main>
+
+<section id="account" class="screen" hidden>
+  <details class="card"><summary>Change password</summary>
+    <input id="current" type="password" placeholder="Current password" autocomplete="current-password">
+    <input id="next" type="password" placeholder="New password (8+ characters)" autocomplete="new-password">
+    <button id="save" class="primary">Save password</button>
+  </details>
+</section>
 
 <script src="app.js"></script>
 </body>

@@ -15,6 +15,7 @@ async function api(route, body) {
 
 function show(id) {
   ['login', 'resident', 'owner'].forEach(s => $('#' + s).hidden = s !== id);
+  $('#account').hidden = id === 'login';
 }
 
 function doors() {
@@ -38,6 +39,12 @@ function render(s) {
       `<div class="item"><span>${esc(r.name)}, ${esc(r.unit)}, floor ${r.floor}</span>
        <span><button data-approve="${esc(r.id)}">Approve</button> <button data-deny="${esc(r.id)}">Deny</button></span></div>`
     ).join('') || '<p class="muted">No one is waiting.</p>');
+    put('#residents', s.residents.map(r =>
+      `<div class="item"><span>${esc(r.name)}, ${esc(r.unit)}, floor ${r.floor}</span><button data-remove="${esc(r.id)}">Remove</button></div>`
+    ).join('') || '<p class="muted">No residents yet.</p>');
+    put('#log', s.log.slice(0, 8).map(l =>
+      `<div class="item"><span>${esc(l.text)}</span><small class="muted">${new Date(l.at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</small></div>`
+    ).join('') || '<p class="muted">Nothing yet.</p>');
     put('#health', s.cars.map(c =>
       `<div class="item"><span>${c.name}, floor ${c.floor}<br><small class="muted">${c.trips} stops</small></span>
        <span class="${c.brake >= 70 ? 'warn' : ''}">Brake wear ${c.brake.toFixed(0)}%${c.brake >= 70 ? ', book service' : ''}</span></div>`
@@ -53,8 +60,9 @@ function render(s) {
   $('#up').disabled = !s.left || busy || s.floor === 20;
   $('#down').disabled = !s.left || busy || s.floor === 1;
   $('#left').textContent = s.left ? `${s.left} requests left today` : 'No requests left today. Use the hall buttons.';
+  const away = name => Math.abs(s.cars.find(c => c.name === name).floor - s.floor);
   const label = r => ({
-    waiting: 'Waiting for free seats', coming: `${r.car} is on the way`,
+    waiting: 'Waiting for free seats', coming: `${r.car} is on the way, ${away(r.car)} floors away`,
     arrived: 'Lift arrived', cancelled: 'Cancelled, request refunded',
   })[r.status];
   put('#mine', s.requests.map(r =>
@@ -96,6 +104,12 @@ document.addEventListener('click', async e => {
     if ('cancel' in d) await api('cancel', {});
     if (d.approve) await api('approve', { id: d.approve });
     if (d.deny) await api('deny', { id: d.deny });
+    if (d.remove && confirm('Remove this resident?')) await api('remove', { id: d.remove });
+    if (b.id === 'save') {
+      await api('password', { current: $('#current').value, next: $('#next').value });
+      $('#current').value = $('#next').value = '';
+      alert('Password changed.');
+    }
     if (d.limit) await api('limit', { limit: +d.limit });
   } catch (err) {
     if (role) alert(err.message); else $('#msg').textContent = err.message;

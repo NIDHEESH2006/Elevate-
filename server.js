@@ -25,10 +25,15 @@ if (!data.users.some(u => u.role === 'owner')) {
 class Fail extends Error { constructor(status, text) { super(text); this.status = status; } }
 const need = (ok, text, status = 400) => { if (!ok) throw new Fail(status, text); };
 const clean = v => String(v ?? '').trim().slice(0, 40);
+function note(text) {
+  data.log = [{ at: Date.now(), text }, ...(data.log || [])].slice(0, 20);
+  save();
+}
 
 function stateFor(user) {
   if (user.role === 'owner') return {
-    role: 'owner', limit: data.limit, cars: lift.cars,
+    role: 'owner', limit: data.limit, cars: lift.cars, log: data.log || [],
+    residents: data.users.filter(u => u.role === 'resident' && u.approved).map(({ id, name, unit, floor }) => ({ id, name, unit, floor })),
     pending: data.users.filter(u => !u.approved).map(({ id, name, unit, floor }) => ({ id, name, unit, floor })),
   };
   return {
@@ -74,10 +79,34 @@ const routes = {
     need(!lift.requests.some(r => r.user === user.id && lift.isActive(r)), 'You already have a request.');
     store.addUse(user.id, 1);
     lift.addRequest(user.id, user.floor, dir, pax);
+    note(`Apartment ${user.unit} called a lift (${dir}, ${pax})`);
     return {};
   },
   cancel(body, { user }) {
     lift.requests.filter(r => r.user === user.id && lift.isActive(r)).forEach(lift.cancelRequest);
+    return {};
+  },
+  password(body, { user, ip }) {
+    need((attempts.get(ip) || 0) < 5, 'Too many tries. Wait a minute.', 429);
+    const next = String(body.next ?? '');
+    need(next.length >= 8 && next.length <= 100, 'New password needs at least 8 characters.');
+    if (!matches(String(body.current ?? '').slice(0, 100), user.password)) {
+      attempts.set(ip, (attempts.get(ip) || 0) + 1);
+      throw new Fail(400, 'Current password is wrong.');
+    }
+    user.password = hash(next);
+    save();
+    return {};
+  },
+  remove(body, { user }) {
+    need(user.role === 'owner', 'Owner only.', 403);
+    const i = data.users.findIndex(u => u.id === body.id && u.role === 'resident');
+    need(i >= 0, 'Resident not found.', 404);
+    lift.requests.filter(r => r.user === body.id && lift.isActive(r)).forEach(lift.cancelRequest);
+    sessions.forEach((id, token) => { if (id === body.id) sessions.delete(token); });
+    note(`Removed apartment ${data.users[i].unit}`);
+    data.users.splice(i, 1);
+    save();
     return {};
   },
   approve: (body, { user }) => decide(body, user, true),
@@ -95,6 +124,7 @@ function decide(body, user, ok) {
   need(user.role === 'owner', 'Owner only.', 403);
   const i = data.users.findIndex(u => u.id === body.id && !u.approved);
   need(i >= 0, 'Request not found.', 404);
+  note(`${ok ? 'Approved' : 'Denied'} apartment ${data.users[i].unit}`);
   if (ok) data.users[i].approved = true; else data.users.splice(i, 1);
   save();
   return {};
