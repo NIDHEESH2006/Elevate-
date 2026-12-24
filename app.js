@@ -14,7 +14,7 @@ async function api(route, body) {
 }
 
 function show(id) {
-  ['login', 'resident', 'owner'].forEach(s => $('#' + s).hidden = s !== id);
+  ['login', 'resident', 'owner', 'kone'].forEach(s => $('#' + s).hidden = s !== id);
   $('#account').hidden = id === 'login';
 }
 
@@ -34,13 +34,20 @@ async function refresh() {
 }
 
 function render(s) {
+  window.lift3d?.update(s);
+  if (s.role === 'kone') {
+    put('#owners', s.owners.map(o =>
+      `<div class="item"><span>${esc(o.name || 'Main owner')}${o.building ? ', ' + esc(o.building) : ''}<br><small class="muted">${esc(o.email || 'password login')}</small></span>${o.id === 'owner' ? '' : `<button data-drop="${esc(o.id)}">Remove</button>`}</div>`
+    ).join(''));
+    return;
+  }
   if (s.role === 'owner') {
     put('#approvals', s.pending.map(r =>
       `<div class="item"><span>${esc(r.name)}, ${esc(r.unit)}, floor ${r.floor}</span>
        <span><button data-approve="${esc(r.id)}">Approve</button> <button data-deny="${esc(r.id)}">Deny</button></span></div>`
     ).join('') || '<p class="muted">No one is waiting.</p>');
     put('#residents', s.residents.map(r =>
-      `<div class="item"><span>${esc(r.name)}, ${esc(r.unit)}, floor ${r.floor}</span><button data-remove="${esc(r.id)}">Remove</button></div>`
+      `<div class="item"><span>${esc(r.name)}, ${esc(r.unit)}, floor ${r.floor}<br><small class="muted">${esc(r.email || 'password login')}</small></span><button data-remove="${esc(r.id)}">Remove</button></div>`
     ).join('') || '<p class="muted">No residents yet.</p>');
     put('#log', s.log.slice(0, 8).map(l =>
       `<div class="item"><span>${esc(l.text)}</span><small class="muted">${new Date(l.at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</small></div>`
@@ -105,6 +112,15 @@ document.addEventListener('click', async e => {
     if (d.approve) await api('approve', { id: d.approve });
     if (d.deny) await api('deny', { id: d.deny });
     if (d.remove && confirm('Remove this resident?')) await api('remove', { id: d.remove });
+    if (d.drop && confirm('Remove this owner?')) await api('removeOwner', { id: d.drop });
+    if (b.id === 'addowner') {
+      await api('addOwner', { email: $('#oemail').value, name: $('#oname').value, building: $('#obuilding').value });
+      $('#oemail').value = $('#oname').value = $('#obuilding').value = '';
+    }
+    if (b.id === 'invite') {
+      await api('invite', { email: $('#iemail').value, name: $('#iname').value, unit: $('#iunit').value, floor: $('#ifloor').value });
+      $('#iemail').value = $('#iname').value = $('#iunit').value = $('#ifloor').value = '';
+    }
     if (b.id === 'save') {
       await api('password', { current: $('#current').value, next: $('#next').value });
       $('#current').value = $('#next').value = '';
@@ -117,5 +133,22 @@ document.addEventListener('click', async e => {
   refresh();
 });
 
+async function initGoogle() {
+  const { googleClientId } = await api('config');
+  if (!googleClientId || !window.google) {
+    $('#ghint').textContent = 'Google sign-in is not set up yet.';
+    return;
+  }
+  google.accounts.id.initialize({
+    client_id: googleClientId,
+    callback: async ({ credential }) => {
+      try { await api('google', { credential }); $('#msg').textContent = ''; refresh(); }
+      catch (err) { $('#msg').textContent = err.message; }
+    },
+  });
+  google.accounts.id.renderButton($('#google'), { theme: 'filled_blue', size: 'large', width: 280, text: 'signin_with' });
+}
+
+window.addEventListener('load', initGoogle);
 setInterval(refresh, 1000);
 refresh();

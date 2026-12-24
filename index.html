@@ -10,29 +10,35 @@
 <body>
 <div id="doors" class="open" aria-hidden="true"><i></i><i></i></div>
 
-<main id="login" class="screen">
-  <h1>ElevateIQ</h1>
-  <p class="muted">Call your lift from the couch.</p>
-  <div class="tabs">
-    <button data-mode="login" class="on">Sign in</button>
-    <button data-mode="register">New resident</button>
+<main id="login" class="screen" hidden>
+  <div class="hero">
+    <h1>ElevateIQ</h1>
+    <p>Your lift, ready when you are.</p>
   </div>
-  <div>
+  <div class="card">
+    <div id="google"></div>
+    <p class="muted" id="ghint"></p>
+    <p class="or muted">or use a password</p>
+    <div class="tabs">
+      <button data-mode="login" class="on">Sign in</button>
+      <button data-mode="register">New resident</button>
+    </div>
     <div id="extra" hidden>
       <input id="name" placeholder="Your name">
       <input id="floor" type="number" min="1" max="20" placeholder="Your floor (1–20)">
     </div>
-    <input id="username" placeholder="Apartment number (owner: owner)" autocomplete="username">
+    <input id="username" placeholder="Apartment number (admin: owner)" autocomplete="username">
     <input id="password" type="password" placeholder="Password (8+ characters)" autocomplete="current-password">
+    <button id="enter" class="primary">Continue</button>
+    <p id="msg" class="muted" role="status"></p>
   </div>
-  <button id="enter" class="primary">Continue</button>
-  <p id="msg" class="muted" role="status"></p>
 </main>
 
 <main id="resident" class="screen" hidden>
   <header><strong>ElevateIQ</strong><button class="out">Log out</button></header>
   <p class="muted" id="who"></p>
   <section class="card lifts" id="lifts"></section>
+  <section class="card"><h2>Live lift view</h2><div class="view3d"></div><p class="muted">Drag sideways to rotate. Your floor is orange.</p></section>
   <section class="card">
     <div class="row"><span>Riders</span>
       <div class="row"><button id="less" aria-label="Fewer riders">−</button><b id="pax">1</b><button id="more" aria-label="More riders">+</button></div>
@@ -49,12 +55,32 @@
 <main id="owner" class="screen" hidden>
   <header><strong>Building control</strong><button class="out">Log out</button></header>
   <section class="card"><h2>Waiting for approval</h2><div id="approvals"></div></section>
+  <section class="card"><h2>Approve a resident's Gmail</h2>
+    <input id="iemail" type="email" placeholder="Gmail address">
+    <input id="iname" placeholder="Name">
+    <input id="iunit" placeholder="Apartment number">
+    <input id="ifloor" type="number" min="1" max="20" placeholder="Floor (1–20)">
+    <button id="invite" class="primary">Approve Gmail</button>
+  </section>
   <section class="card"><h2>Residents</h2><div id="residents"></div></section>
   <section class="card"><h2>Recent activity</h2><div id="log"></div></section>
+  <section class="card"><h2>Live lift view</h2><div class="view3d"></div><p class="muted">Drag sideways to rotate.</p></section>
   <section class="card"><h2>Lift health</h2><div id="health"></div></section>
   <section class="card"><h2>Daily requests per resident</h2>
     <div class="tabs"><button data-limit="3">3</button><button data-limit="4">4</button></div>
   </section>
+</main>
+
+<main id="kone" class="screen" hidden>
+  <header><strong>KONE admin</strong><button class="out">Log out</button></header>
+  <section class="card"><h2>Add a building owner</h2>
+    <input id="oemail" type="email" placeholder="Owner's Gmail">
+    <input id="oname" placeholder="Owner's name">
+    <input id="obuilding" placeholder="Building name">
+    <button id="addowner" class="primary">Add owner</button>
+  </section>
+  <section class="card"><h2>Owners</h2><div id="owners"></div></section>
+  <section class="card"><h2>Live lift view</h2><div class="view3d"></div></section>
 </main>
 
 <section id="account" class="screen" hidden>
@@ -65,6 +91,9 @@
   </details>
 </section>
 
+<script src="https://accounts.google.com/gsi/client" async></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="lift3d.js"></script>
 <script src="app.js"></script>
 </body>
 </html>
