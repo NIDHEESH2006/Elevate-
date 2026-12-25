@@ -245,4 +245,10 @@ async function handle(req, res) {
 setInterval(lift.tick, 1000);
 setInterval(() => attempts.clear(), 60000);
 const PORT = process.env.PORT || 3000;
-http.createServer(handle).listen(PORT, () => console.log(`ElevateIQ running at http://localhost:${PORT}`));
+http.createServer(handle)
+  .on('error', e => {
+    if (e.code !== 'EADDRINUSE') throw e;
+    console.error(`Port ${PORT} is already in use. Stop the other server (Ctrl+C in its terminal) and try again.`);
+    process.exit(1);
+  })
+  .listen(PORT, () => console.log(`ElevateIQ running at http://localhost:${PORT}`));
